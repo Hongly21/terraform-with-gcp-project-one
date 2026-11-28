@@ -1,3 +1,20 @@
+<<<<<<< HEAD
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.pem
+*.json
+=======
+# Google Cloud service-account credentials
+credentials/
+
+# Terraform local data and state
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+>>>>>>> 53e82f37d07a862f185a533c07bb757e5c8cf944
+
 **/.terraform/
 *.tfstate
 *.tfstate.*
