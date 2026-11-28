@@ -1,0 +1,24 @@
+
+---
+- name: Install Docker on all servers
+  hosts: devops
+  become: true
+
+  tasks:
+    - name: Install Docker
+      apt:
+        name: docker.io
+        state: present
+        update_cache: yes
+
+    - name: Start and enable Docker
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Add SSH user to docker group
+      user:
+        name: "{{ ansible_user }}"
+        groups: docker
+        append: yes
