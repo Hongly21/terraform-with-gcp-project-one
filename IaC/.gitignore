@@ -1,0 +1,8 @@
+# Google Cloud service-account credentials
+credentials/
+
+# Terraform local data and state
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
