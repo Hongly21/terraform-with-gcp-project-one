@@ -20,5 +20,5 @@ variable "network" {
 variable "credentials_file" {
   description = "Path to the ADC / service account JSON file"
   type        = string
-  default     = "./credentials/adc.json"
+  default     = "../credentials/adc.json"
 }

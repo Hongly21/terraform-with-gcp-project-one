@@ -5,23 +5,25 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-# Install required packages
-sudo apt-get update
-sudo apt-get install -y jq openssh-client
-
 # SSH configuration
-SSH_USER="ubuntu"
-SSH_KEY="$HOME/.ssh/gcp_key"
+SSH_USER="${SSH_USER}"
+SSH_KEY="${SSH_KEY:-$HOME/.ssh/id_ed25519}"
 
 mkdir -p "$HOME/.ssh"
 chmod 700 "$HOME/.ssh"
 
-# Generate SSH key if not exists
-if [ ! -f "$SSH_KEY" ]; then
-    ssh-keygen -t ed25519 -f "$SSH_KEY" -C ubuntu -N ""
+if ! command -v jq >/dev/null 2>&1; then
+    echo "ERROR: jq is required. Install it with: sudo apt-get install jq" >&2
+    exit 1
 fi
 
-# Get VM information from Terraform
+if [ ! -r "$SSH_KEY" ]; then
+    echo "ERROR: SSH private key not found at $SSH_KEY" >&2
+    echo "Set SSH_KEY to the private key that can log in to all three VMs." >&2
+    exit 1
+fi
+
+# Read current VM addresses from the existing Terraform state.
 VM_DETAILS=$(terraform -chdir=../IaC output -json vm_details)
 
 # Generate SSH aliases

@@ -1,4 +1,9 @@
 terraform {
+  # Keep this fresh deployment separate from the older project-root state file.
+  backend "local" {
+    path = "terraform.tfstate"
+  }
+
   required_providers {
     google = {
       source  = "hashicorp/google"
@@ -166,7 +171,5 @@ resource "google_compute_global_forwarding_rule" "workers" {
   name                  = "worker-http-forwarding-rule"
   target                = google_compute_target_http_proxy.workers.id
   port_range            = "80"
-  load_balancing_scheme = "EXTERNAL"
+  load_balancing_scheme = "EXTERNAL_MANAGED"
 }
-
-

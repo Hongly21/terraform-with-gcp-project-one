@@ -12,12 +12,12 @@ echo "Starting IaC and CaC Deployment"
 echo "================================="
 
 # Check GCP credentials
-if [ ! -s "$PROJECT_DIR/IaC/credentials/adc.json" ]; then
-    echo "ERROR: adc.json not found!"
+if [ ! -s "$PROJECT_DIR/credentials/adc.json" ]; then
+    echo "ERROR: credentials/adc.json not found!"
     exit 1
 fi
 
-chmod 600 "$PROJECT_DIR/IaC/credentials/adc.json"
+chmod 600 "$PROJECT_DIR/credentials/adc.json"
 
 # Phase 1: IaC
 echo "Phase 1: Infrastructure Setup"
@@ -30,6 +30,28 @@ terraform init
 terraform validate
 terraform plan -out=tfplan
 
+# Do not silently recreate VMs if the saved state says they should already exist.
+if [ -s "$PROJECT_DIR/IaC/terraform.tfstate" ]; then
+    if ! PLAN_HAS_VM_CHANGES=$(terraform show -json tfplan | jq -r '
+      [
+        .resource_changes[]?
+        | select(.address | startswith("google_compute_instance.vms["))
+        | select(any(.change.actions[]; . == "create" or . == "delete"))
+      ]
+      | (length > 0)
+      | tostring
+    '); then
+        echo "ERROR: Could not safely inspect the Terraform plan; refusing to apply it." >&2
+        exit 1
+    fi
+
+    if [ "$PLAN_HAS_VM_CHANGES" = "true" ]; then
+        echo "ERROR: This plan creates or deletes a VM while an existing Terraform state file is present." >&2
+        echo "Check the Google Cloud project and VM status, then review the plan manually before applying." >&2
+        exit 1
+    fi
+fi
+
 read -r -p "Apply this Terraform plan? (yes/no): " CONFIRM
 
 if [ "$CONFIRM" != "yes" ]; then
@@ -40,26 +62,8 @@ fi
 terraform apply tfplan
 rm -f tfplan
 
-# Phase 2: SSH Key
+# Phase 2: SSH Configuration
 echo "Phase 2: SSH Configuration"
-
-mkdir -p "$HOME/.ssh"
-chmod 700 "$HOME/.ssh"
-
-if [ ! -f "$HOME/.ssh/gcp_key" ]; then
-    ssh-keygen -t ed25519 \
-        -f "$HOME/.ssh/gcp_key" \
-        -C ubuntu \
-        -N ""
-fi
-
-echo "SSH Public Key:"
-ssh-keygen -y -f "$HOME/.ssh/gcp_key" |
-    sed 's/$/ ubuntu/'
-
-echo "Make sure this public key is added to GCP Metadata."
-
-read -r -p "Press Enter when SSH key is configured..."
 
 # Phase 3: CaC
 echo "Phase 3: Ansible Configuration"
@@ -72,12 +76,12 @@ bash setup-ssh.sh
 ansible all -m ping
 
 ansible-playbook site.yml --syntax-check
-ansible-playbook site.yml
+ansible-playbook site.yml --ask-become-pass
 
 # Phase 4: Verification
 echo "Phase 4: Verify Services"
 
-ansible all -b -m command -a "docker ps"
+ansible all -b --ask-become-pass -m command -a "docker ps"
 
 echo "================================="
 echo "Deployment Completed!"

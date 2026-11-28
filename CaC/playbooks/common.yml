@@ -16,4 +16,5 @@
           - git
           - ca-certificates
           - gnupg
+          - python3-docker
         state: present
