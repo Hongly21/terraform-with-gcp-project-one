@@ -6,7 +6,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 # SSH configuration
-SSH_USER="${SSH_USER}"
+SSH_USER="${SSH_USER:-}"
+if [ -z "$SSH_USER" ]; then
+    echo "ERROR: Set SSH_USER to the login name authorized on the VMs." >&2
+    exit 1
+fi
+
 SSH_KEY="${SSH_KEY:-$HOME/.ssh/id_ed25519}"
 
 mkdir -p "$HOME/.ssh"

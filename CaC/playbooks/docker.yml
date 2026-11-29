@@ -19,6 +19,6 @@
 
     - name: Add SSH user to docker group
       user:
-        name: "{{ ansible_user }}"
+        name: "{{ lookup('env', 'SSH_USER') }}"
         groups: docker
         append: yes

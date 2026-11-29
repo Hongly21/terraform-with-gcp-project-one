@@ -11,6 +11,17 @@ echo "================================="
 echo "Starting IaC and CaC Deployment"
 echo "================================="
 
+if [ -z "${SSH_USER:-}" ]; then
+    read -r -p "SSH username to use on the Google Cloud VMs: " SSH_USER
+fi
+
+if [ -z "$SSH_USER" ]; then
+    echo "ERROR: An SSH username is required." >&2
+    exit 1
+fi
+
+export SSH_USER
+
 # Check GCP credentials
 if [ ! -s "$PROJECT_DIR/credentials/adc.json" ]; then
     echo "ERROR: credentials/adc.json not found!"
@@ -30,8 +41,8 @@ terraform init
 terraform validate
 terraform plan -out=tfplan
 
-# Do not silently recreate VMs if the saved state says they should already exist.
-if [ -s "$PROJECT_DIR/IaC/terraform.tfstate" ]; then
+# Do not recreate or delete VMs when the active state already tracks VMs.
+if terraform state list | grep -q '^google_compute_instance\.vms\['; then
     if ! PLAN_HAS_VM_CHANGES=$(terraform show -json tfplan | jq -r '
       [
         .resource_changes[]?
