@@ -12,7 +12,13 @@ if [ -z "$SSH_USER" ]; then
     exit 1
 fi
 
-SSH_KEY="${SSH_KEY:-$HOME/.ssh/id_ed25519}"
+if [ -z "${SSH_KEY:-}" ]; then
+    if [ -r "$HOME/.ssh/google_compute_engine" ]; then
+        SSH_KEY="$HOME/.ssh/google_compute_engine"
+    else
+        SSH_KEY="$HOME/.ssh/id_ed25519"
+    fi
+fi
 
 mkdir -p "$HOME/.ssh"
 chmod 700 "$HOME/.ssh"
@@ -24,7 +30,7 @@ fi
 
 if [ ! -r "$SSH_KEY" ]; then
     echo "ERROR: SSH private key not found at $SSH_KEY" >&2
-    echo "Set SSH_KEY to the private key that can log in to all three VMs." >&2
+    echo "Create or authorize an SSH key, or set SSH_KEY to the private key that can log in to all three VMs." >&2
     exit 1
 fi
 
