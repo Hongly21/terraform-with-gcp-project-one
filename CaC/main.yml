@@ -1,4 +1,3 @@
-
 ---
 - import_playbook: playbooks/common.yml
 
@@ -9,3 +8,5 @@
 - import_playbook: playbooks/sonarqube.yml
 
 - import_playbook: playbooks/nexus.yml
+
+- import_playbook: playbooks/nginx.yml

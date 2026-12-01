@@ -1,0 +1,21 @@
+---
+base_domain: lorvengroth.cfd
+
+services:
+  machine1:
+    name: jenkins
+    domain: jenkins.lorvengroth.cfd
+    port: 8080
+
+  machine2:
+    name: sonarqube
+    domain: sonarqube.lorvengroth.cfd
+    port: 9000
+
+  machine3:
+    name: nexus
+    domain: nexus.lorvengroth.cfd
+    port: 8081
+
+app_domain: "{{ services[inventory_hostname].domain }}"
+app_port: "{{ services[inventory_hostname].port }}"

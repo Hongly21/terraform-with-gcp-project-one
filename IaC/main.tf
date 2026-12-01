@@ -59,6 +59,10 @@ resource "google_compute_instance" "vms" {
 
   tags = ["ssh", "http-server"]
 
+  metadata = {
+  ssh-keys = "ubuntu:${trimspace(file(pathexpand("~/.ssh/gcp_key.pub")))}"
+}
+
   boot_disk {
     initialize_params {
       image = each.value.image
@@ -66,12 +70,13 @@ resource "google_compute_instance" "vms" {
       type  = each.value.disk_type
     }
   }
+network_interface {
+  network = var.network
 
-  network_interface {
-    network = var.network
-
-    access_config {}
+  access_config {
+    nat_ip = google_compute_address.vm_ips[each.key].address
   }
+}
 
 
   labels = {
@@ -101,10 +106,10 @@ resource "google_compute_firewall" "http" {
 
   allow {
     protocol = "tcp"
-    ports    = ["80"]
+    ports    = ["80", "443"]
   }
 
-  source_ranges = ["0.0.0.0/0", "130.211.0.0/22", "35.191.0.0/16"]
+  source_ranges = ["0.0.0.0/0"]
   target_tags   = ["http-server"]
 }
 
@@ -167,6 +172,13 @@ resource "google_compute_global_forwarding_rule" "workers" {
   target                = google_compute_target_http_proxy.workers.id
   port_range            = "80"
   load_balancing_scheme = "EXTERNAL"
+}
+
+resource "google_compute_address" "vm_ips" {
+  for_each = var.instances
+
+  name   = "${each.key}-public-ip"
+  region = var.region
 }
 
 

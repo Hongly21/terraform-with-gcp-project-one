@@ -1,0 +1,55 @@
+---
+- name: Configure Nginx Reverse Proxy
+  hosts: devops
+  become: true
+
+  vars_files:
+    - ../group_vars/all.yml
+
+  tasks:
+    - name: Install Nginx and Certbot
+      apt:
+        name:
+          - nginx
+          - certbot
+          - python3-certbot-nginx
+        state: present
+        update_cache: yes
+
+    - name: Remove default Nginx site
+      file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+
+    - name: Check existing SSL certificate
+      stat:
+        path: "/etc/letsencrypt/live/{{ app_domain }}/fullchain.pem"
+      register: ssl_certificate
+
+    - name: Configure Nginx reverse proxy
+      template:
+        src: ../templates/nginx.conf.j2
+        dest: "/etc/nginx/sites-available/{{ app_domain }}"
+        mode: '0644'
+      when: not ssl_certificate.stat.exists
+
+    - name: Enable Nginx site
+      file:
+        src: "/etc/nginx/sites-available/{{ app_domain }}"
+        dest: "/etc/nginx/sites-enabled/{{ app_domain }}"
+        state: link
+
+    - name: Validate Nginx configuration
+      command: nginx -t
+      changed_when: false
+
+    - name: Start and enable Nginx
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+    - name: Reload Nginx
+      service:
+        name: nginx
+        state: reloaded
