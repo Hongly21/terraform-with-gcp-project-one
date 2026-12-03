@@ -1,0 +1,98 @@
+---
+- name: Install Docker and Jenkins on Machine 1
+  hosts: jenkins
+  become: true
+  gather_facts: true
+
+  vars:
+    jenkins_dir: /opt/jenkins
+    jenkins_image: jenkins/jenkins:lts-jdk17
+
+  tasks:
+    - name: Install Docker and required packages
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+          - python3
+        state: present
+        update_cache: true
+
+    - name: Ensure Docker service is started and enabled
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Add the SSH user to the docker group
+      ansible.builtin.user:
+        name: "{{ ansible_user }}"
+        groups: docker
+        append: true
+
+    - name: Create Jenkins application directory
+      ansible.builtin.file:
+        path: "{{ jenkins_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Create Jenkins Docker Compose file
+      ansible.builtin.copy:
+        dest: "{{ jenkins_dir }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          services:
+            jenkins:
+              image: {{ jenkins_image }}
+              container_name: jenkins
+              restart: unless-stopped
+              user: root
+              ports:
+                - "8080:8080"
+                - "50000:50000"
+              volumes:
+                - jenkins_home:/var/jenkins_home
+
+          volumes:
+            jenkins_home:
+
+    - name: Pull the Jenkins image and start the container
+      ansible.builtin.command:
+        cmd: docker compose -f {{ jenkins_dir }}/compose.yml up -d
+      register: jenkins_compose
+      changed_when: >-
+        'Started' in jenkins_compose.stdout or
+        'Created' in jenkins_compose.stdout or
+        'Pulled' in jenkins_compose.stdout
+
+    - name: Wait for Jenkins HTTP port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 8080
+        delay: 10
+        timeout: 300
+
+    - name: Read the Jenkins initial admin password
+      ansible.builtin.command:
+        cmd: docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
+      register: jenkins_initial_password
+      changed_when: false
+      failed_when: false
+
+    - name: Show Jenkins container status
+      ansible.builtin.command:
+        cmd: "docker ps --filter name=jenkins --format '{% raw %}{{.Names}} {{.Status}}{% endraw %}'"
+      register: jenkins_status
+      changed_when: false
+
+    - name: Print Jenkins container status
+      ansible.builtin.debug:
+        var: jenkins_status.stdout
+
+    - name: Print Jenkins initial admin password
+      ansible.builtin.debug:
+        msg: "Jenkins initial admin password: {{ jenkins_initial_password.stdout | default('Password not ready yet; check the container logs or retry.') }}"

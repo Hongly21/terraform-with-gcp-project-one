@@ -1,0 +1,12 @@
+ Replace this with your current public IPv4 address followed by /32.
+# Example: 203.0.113.10/32
+admin_cidr = "36.37.169.231/32"
+
+# Existing EC2 Key Pair name in ap-southeast-1.
+# Create/import this key pair in AWS before running terraform apply.
+key_name = "YOUR_EC2_KEY_PAIR_NAME"
+
+# Use your real DNS names if you own a domain.
+# These hostnames must match the ALB listener rules.
+sonarqube_host = "sonarqube.example.com"
+nexus_host     = "nexus.example.com"

@@ -1,0 +1,9 @@
+nexus]
+# Replace this address with Machine 3 public IP from:
+# terraform output -raw machine3_public_ip
+machine3 ansible_host=YOUR_MACHINE3_PUBLIC_IP
+
+[nexus:vars]
+ansible_user=ubuntu
+ansible_private_key_file=../YOUR_EC2_KEY.pem
+ansible_python_interpreter=/usr/bin/python3

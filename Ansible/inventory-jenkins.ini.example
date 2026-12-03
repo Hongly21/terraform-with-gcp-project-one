@@ -1,0 +1,9 @@
+[jenkins]
+# Replace this address with Machine 1 public IP from:
+# terraform output -raw machine1_public_ip
+machine1 ansible_host=YOUR_MACHINE1_PUBLIC_IP
+
+[jenkins:vars]
+ansible_user=ubuntu
+ansible_private_key_file=../YOUR_EC2_KEY.pem
+ansible_python_interpreter=/usr/bin/python3

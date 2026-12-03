@@ -1,0 +1,215 @@
+# ---
+# - name: Install Docker and SonarQube
+#   hosts: sonarqube
+#   become: true
+#   gather_facts: true
+#   vars:
+#     sonarqube_dir: /opt/sonarqube
+#     sonarqube_image: sonarqube:lts_community
+
+#   tasks:
+#     - name: Install Docker and required packages
+#       ansible.builtin.apt:
+#         name:
+#           - docker.io
+#           - docker-compose-v2
+#           - python3-pip
+#         state: present
+#         update_cache: true
+
+#     - name: Ensure Docker service is running
+#       ansible.builtin.service:
+#         name: docker
+#         state: started
+#         enabled: true
+    
+#     - name: Add the user to the docker group
+#       ansible.builtin.user:
+#         name: "{{ ansible_user}}"
+#         groups: docker
+#         append: yes
+
+#     - name: Configure SonarQube virtual mamory map count
+#       ansible.builtin.sysctl:
+#         name: vm.max_map_count
+#         value: 524288
+#         state: present
+#         sysctl_set: yes
+#         reload: yes
+
+#     - name: Configure SonarQube file directory limit
+#       ansible.posix.sysctl:
+#         name: fs.file-max
+#         value: 131072
+#         state: present
+#         sysctl_set: yes
+#         reload: yes
+
+#     - name: Create SonarQube Application Directory
+#       ansible.builtin.file:
+#         path: "{{ sonarqube_dir}}"
+#         state: directory
+#         owner: root
+#         group: root
+#         mode: '0755'
+
+#     - name: Create docker-compose.yml for SonarQube file
+#       ansible.builtin.copy:
+#         dest: "{{ sonarqube_dir}}/compose.yml"
+#         owner: root
+#         group: root
+#         mode: '0644'
+#         content: |
+#           services:
+#             sonarqube:
+#               image: "{{ sonarqube_image}}"
+#               container_name: sonarqube
+#               restart: always
+#               ports:
+#                 - "9000:9000"
+#                 environment:
+#                   SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+#                 volumes:
+#                   - sonarqube_data:/opt/sonarqube/data
+#                   - sonarqube_extensions:/opt/sonarqube/extensions
+#                   - sonarqube_logs:/opt/sonarqube/logs
+#           volumes:
+#             sonarqube_data:
+#             sonarqube_extensions:
+#             sonarqube_logs:
+
+#     - name: Pull the SonarQube image and start the container
+#       ansible.builtin.command:
+#         cmd: docker compose -f {{ sonarqube_dir }}/compose.yml up -d
+#       register: sonarqube_compose
+#       changed_when: >-
+#         'Started' in sonarqube_compose.stdout or
+#         'Created' in sonarqube_compose.stdout or
+#         'Pulled' in sonarqube_compose.stdout
+    
+#     - name: Wait for SonarQube ssh port to be open
+#       ansible.builtin.wait_for:
+#         host: 127.0.0.1
+#         port: 9000
+#         delay: 10
+#         timeout: 300
+
+#     - name: Show SonarQube container status
+#       ansible.builtin.command:
+#         cmd: docker ps --filter name=sonarqube --format '{{.Names}} {{.Status}}'
+#       register: sonarqube_status
+#       changed_when: false
+
+#     - name: Print SonarQube container status
+#       ansible.builtin.debug:
+#         var: sonarqube_status.stdout
+
+
+
+---
+- name: Install Docker and SonarQube on Machine 2
+  hosts: sonarqube
+  become: true
+  gather_facts: true
+
+  vars:
+    sonarqube_dir: /opt/sonarqube
+    sonarqube_image: sonarqube:lts-community
+
+  tasks:
+    - name: Install Docker and required packages
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+          - python3
+        state: present
+        update_cache: true
+
+    - name: Ensure Docker service is started and enabled
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Add the SSH user to the docker group
+      ansible.builtin.user:
+        name: "{{ ansible_user }}"
+        groups: docker
+        append: true
+
+    - name: Configure SonarQube virtual memory map count
+      ansible.posix.sysctl:
+        name: vm.max_map_count
+        value: "524288"
+        state: present
+        sysctl_set: true
+        reload: true
+
+    - name: Configure SonarQube file descriptor limit
+      ansible.posix.sysctl:
+        name: fs.file-max
+        value: "131072"
+        state: present
+        sysctl_set: true
+        reload: true
+
+    - name: Create SonarQube application directory
+      ansible.builtin.file:
+        path: "{{ sonarqube_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Create SonarQube Docker Compose file
+      ansible.builtin.copy:
+        dest: "{{ sonarqube_dir }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          services:
+            sonarqube:
+              image: {{ sonarqube_image }}
+              container_name: sonarqube
+              restart: unless-stopped
+              ports:
+                - "9000:9000"
+              environment:
+                SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+              volumes:
+                - sonarqube_data:/opt/sonarqube/data
+                - sonarqube_extensions:/opt/sonarqube/extensions
+                - sonarqube_logs:/opt/sonarqube/logs
+
+          volumes:
+            sonarqube_data:
+            sonarqube_extensions:
+            sonarqube_logs:
+
+    - name: Pull the SonarQube image and start the container
+      ansible.builtin.command:
+        cmd: docker compose -f {{ sonarqube_dir }}/compose.yml up -d
+      register: sonarqube_compose
+      changed_when: >-
+        'Started' in sonarqube_compose.stdout or
+        'Created' in sonarqube_compose.stdout or
+        'Pulled' in sonarqube_compose.stdout
+
+    - name: Wait for SonarQube HTTP port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 9000
+        delay: 10
+        timeout: 300
+
+    - name: Show SonarQube container status
+      ansible.builtin.command:
+        cmd: "docker ps --filter name=sonarqube --format '{% raw %}{{.Names}} {{.Status}}{% endraw %}'"
+      register: sonarqube_status
+      changed_when: false
+
+    - name: Print SonarQube container status
+      ansible.builtin.debug:
+        var: sonarqube_status.stdout

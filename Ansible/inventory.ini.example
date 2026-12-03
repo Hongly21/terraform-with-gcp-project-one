@@ -1,0 +1,9 @@
+[sonarqube]
+# Replace the address below with Machine 2 public IP from:
+# terraform output -raw machine2_public_ip
+machine2 ansible_host=YOUR_MACHINE2_PUBLIC_IP
+
+[sonarqube:vars]
+ansible_user=ubuntu
+ansible_private_key_file=../YOUR_EC2_KEY.pem
+ansible_python_interpreter=/usr/bin/python3

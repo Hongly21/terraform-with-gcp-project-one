@@ -1,0 +1,117 @@
+---
+- name: Install Docker and Nexus Repository on Machine 3
+  hosts: nexus
+  become: true
+  gather_facts: true
+
+  vars:
+    nexus_dir: /opt/nexus
+    nexus_image: sonatype/nexus3:latest
+
+  tasks:
+    - name: Install Docker and required packages
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+          - python3
+        state: present
+        update_cache: true
+
+    - name: Ensure Docker service is started and enabled
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Create nexus group
+      ansible.builtin.group:
+        name: nexus
+        gid: 200
+        state: present
+
+    - name: Create nexus user
+      ansible.builtin.user:
+        name: nexus
+        uid: 200
+        group: nexus
+        shell: /usr/sbin/nologin
+        system: true
+        create_home: false
+        state: present
+
+    - name: Add the SSH user to the docker group
+      ansible.builtin.user:
+        name: "{{ ansible_user }}"
+        groups: docker
+        append: true
+
+    - name: Create Nexus application directory
+      ansible.builtin.file:
+        path: "{{ nexus_dir }}"
+        state: directory
+        owner: nexus
+        group: nexus
+        mode: "0755"
+
+    - name: Create Nexus data directory
+      ansible.builtin.file:
+        path: "{{ nexus_dir }}/data"
+        state: directory
+        owner: nexus
+        group: nexus
+        mode: "0755"
+
+    - name: Create Nexus Docker Compose file
+      ansible.builtin.copy:
+        dest: "{{ nexus_dir }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          services:
+            nexus:
+              image: {{ nexus_image }}
+              container_name: nexus
+              restart: unless-stopped
+              ports:
+                - "8081:8081"
+              volumes:
+                - {{ nexus_dir }}/data:/nexus-data
+
+    - name: Pull the Nexus image and start the container
+      ansible.builtin.command:
+        cmd: docker compose -f {{ nexus_dir }}/compose.yml up -d
+      register: nexus_compose
+      changed_when: >-
+        'Started' in nexus_compose.stdout or
+        'Created' in nexus_compose.stdout or
+        'Pulled' in nexus_compose.stdout
+
+    - name: Wait for Nexus HTTP port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 8081
+        delay: 15
+        timeout: 600
+
+    - name: Read the Nexus initial admin password
+      ansible.builtin.command:
+        cmd: cat {{ nexus_dir }}/data/admin.password
+      register: nexus_initial_password
+      changed_when: false
+      failed_when: false
+
+    - name: Show Nexus container status
+      ansible.builtin.command:
+        cmd: "docker ps --filter name=nexus --format '{% raw %}{{.Names}} {{.Status}}{% endraw %}'"
+      register: nexus_status
+      changed_when: false
+
+    - name: Print Nexus container status
+      ansible.builtin.debug:
+        var: nexus_status.stdout
+
+    - name: Print Nexus initial admin password
+      ansible.builtin.debug:
+        msg: "Nexus initial admin password: {{ nexus_initial_password.stdout | default('Password not ready yet; check /opt/nexus/data/admin.password later.') }}"
