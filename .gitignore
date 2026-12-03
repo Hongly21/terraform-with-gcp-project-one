@@ -6,4 +6,4 @@ crash.log
 terraform.tfvars
 *.tfvars
 !terraform.tfvars.example
-*.pem
+README
